@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍔 ASCII Burger 3D — Para Keira</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #050508;
+    font-family: 'Courier New', monospace;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    color: #ccc;
+  }
+
+  /* ===== Barra de título ===== */
+  .title-bar {
+    background: #1a1a2e;
+    padding: 8px 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    border-bottom: 1px solid #333;
+    z-index: 100;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.red { background: #ff5f57; }
+  .dot.yellow { background: #ffbd2e; }
+  .dot.green { background: #28c840; }
+  .title-text { margin-left: 10px; }
+  .song-tag {
+    margin-left: auto;
+    color: #28c840;
+    font-size: 12px;
+    animation: pulse 1s infinite alternate;
+  }
+  @keyframes pulse { from { opacity: .5; } to { opacity: 1; } }
+
+  /* ===== Texto superior ===== */
+  .top-text {
+    text-align: center;
+    padding: 15px 10px 5px;
+    font-size: 22px;
+    font-weight: bold;
+    background: linear-gradient(90deg, #ff6b9d, #ffa07a, #ffd700);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: 0 0 20px rgba(255, 107, 157, 0.3);
+    letter-spacing: 2px;
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+  @keyframes glow {
+    from { filter: drop-shadow(0 0 5px rgba(255,107,157,0.5)); }
+    to { filter: drop-shadow(0 0 15px rgba(255,215,0,0.8)); }
+  }
+
+  /* ===== Escenario ===== */
+  .stage {
+    flex: 1;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .stage::before {
+    content: '';
+    position: absolute;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle,
+      rgba(255, 160, 60, 0.14) 0%,
+      rgba(255, 60, 90, 0.08) 45%,
+      transparent 70%);
+    border-radius: 50%;
+    filter: blur(30px);
+    animation: bgPulse 2s infinite alternate;
+  }
+  @keyframes bgPulse {
+    from { transform: scale(0.9); opacity: 0.6; }
+    to { transform: scale(1.1); opacity: 1; }
+  }
+
+  canvas {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Scanlines CRT */
+  .scanlines {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.15) 0px,
+      rgba(0, 0, 0, 0.15) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+  }
+
+  /* ===== Botón PLAY ===== */
+  .play-button {
+    position: absolute;
+    z-index: 20;
+    width: 70px;
+    height: 70px;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 0.3s, opacity 0.4s;
+    box-shadow: 0 0 30px rgba(255, 255, 255, 0.4);
+  }
+  .play-button:hover { transform: scale(1.12); }
+  .play-button::after {
+    content: '';
+    width: 0;
+    height: 0;
+    border-left: 24px solid #222;
+    border-top: 15px solid transparent;
+    border-bottom: 15px solid transparent;
+    margin-left: 7px;
+  }
+  .play-button.hidden { opacity: 0; pointer-events: none; }
+
+  /* ===== Overlay de código ===== */
+  .code-overlay {
+    background: rgba(8, 8, 12, 0.95);
+    padding: 8px 20px;
+    font-size: 11px;
+    color: #888;
+    border-top: 1px solid #333;
+    z-index: 100;
+  }
+  .code-line { margin: 1px 0; white-space: pre; }
+  .keyword { color: #c678dd; }
+  .function { color: #61afef; }
+  .string { color: #98c379; }
+  .number { color: #d19a66; }
+  .variable { color: #e06c75; }
+  .comment { color: #5c6370; }
+  .highlight { background: rgba(255, 255, 255, 0.08); }
+
+  /* Reproductor YouTube oculto */
+  #ytPlayer {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    width: 2px;
+    height: 2px;
+    opacity: 0.01;
+    pointer-events: none;
+  }
+  .btn-mute {
+    position: fixed;
+    top: 45px;
+    right: 15px;
+    z-index: 101;
+    background: #1a1a2e;
+    color: #28c840;
+    border: 1px solid #333;
+    padding: 6px 12px;
+    font-family: 'Courier New';
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 4px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="title-bar">
+  <div class="dot red"></div>
+  <div class="dot yellow"></div>
+  <div class="dot green"></div>
+  <span class="title-text">ascii_burger3d.py — render() + rotate() 🍔</span>
+  <span class="song-tag">🎵 Minion - Los Chones "Te juro"</span>
+</div>
+
+<div class="top-text">✨ Hecho pa Keira Martinez ✨</div>
+
+<div class="stage">
+  <canvas id="cv"></canvas>
+  <div class="scanlines"></div>
+  <div class="play-button" id="playBtn"></div>
+</div>
+
+<div class="code-overlay" id="codeOverlay"></div>
+<button class="btn-mute" id="muteBtn">🔊 MÚSICA</button>
+<div id="ytPlayer"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+/* =========================================================
+   RENDERIZADOR ASCII 3D — HAMBURGUESA + TEXTO GIRATORIO
+   ========================================================= */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const W = Math.min(900, window.innerWidth);
+const H = window.innerHeight - 165;
+cv.width = W;
+cv.height = H;
+const CX = W / 2;
+const CY = H / 2 - 20;
+
+const CELL_W = 7;
+const CELL_H = 9;
+const FONT_SIZE = 9;
+ctx.font = `bold ${FONT_SIZE}px "Courier New", monospace`;
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+
+const CODE = "defreturnselfnpimgcv2rgbhsvlutclipastype(){}[];=+*<>|".split('');
+
+/* ---------- COLORES APETITOSOS POR INGREDIENTE ---------- */
+const COL = {
+  bunTop:    [232, 162, 72],
+  bunCrumb:  [245, 205, 130],
+  seed:      [255, 250, 220],
+  lettuce:   [75, 220, 65],
+  tomato:    [235, 45, 35],
+  patty:     [115, 58, 30],
+  grill:     [65, 30, 15],
+  cheese:    [255, 205, 15],
+  bunBot:    [215, 148, 65],
+};
+
+/* ---------- GEOMETRÍA DE LA HAMBURGUESA ---------- */
+const layers = [];
+const NV = 96;
+
+function addTopBun(R, Hh, y0) {
+  for (let iv = 0; iv < NV; iv++) {
+    const v = (iv / NV) * Math.PI * 2;
+    const cosV = Math.cos(v);
+    const sinV = Math.sin(v);
+
+    for (let iu = 0; iu <= 18; iu++) {
+      const a = (iu / 18) * (Math.PI / 2);
+      const rad = R * Math.pow(Math.sin(a), 0.88);
+      const y = y0 + Hh * Math.cos(a);
+      const x = rad * cosV;
+      const z = rad * sinV;
+
+      let nx = x / R;
+      let ny = Math.cos(a) * 1.1;
+      let nz = z / R;
+      const nl = Math.hypot(nx, ny, nz);
+      nx /= nl; ny /= nl; nz /= nl;
+
+      let c = COL.bunTop;
+      let outOffset = 0;
+
+      const seedNoise = Math.sin(v * 9 + Math.cos(a * 6)) * Math.cos(a * 14 - v * 3);
+      if (seedNoise > 0.76 && a > 0.12 && a < 1.15) {
+        c = COL.seed;
+        outOffset = 0.018;
+      }
+
+      layers.push({
+        x: x + nx * outOffset,
+        y: y + ny * outOffset,
+        z: z + nz * outOffset,
+        nx, ny, nz, c
+      });
+    }
+    layers.push({
+      x: R * 0.99 * cosV,
+      y: y0 - 0.015,
+      z: R * 0.99 * sinV,
+      nx: cosV, ny: -0.2, nz: sinV,
+      c: COL.bunCrumb
+    });
+  }
+}
+
+function addLettuce(y, R) {
+  for (let iv = 0; iv < NV; iv++) {
+    const v = (iv / NV) * Math.PI * 2;
+    const cosV = Math.cos(v);
+    const sinV = Math.sin(v);
+    const waveR = R * (1 + 0.09 * Math.sin(v * 9) + 0.04 * Math.cos(v * 17));
+    const waveY = 0.045 * Math.sin(v * 9) + 0.02 * Math.sin(v * 19);
+
+    for (let iu = 1; iu <= 6; iu++) {
+      const t = iu / 6;
+      const rad = waveR * t;
+      const curY = y + waveY * Math.pow(t, 1.5);
+      layers.push({
+        x: rad * cosV, y: curY, z: rad * sinV,
+        nx: cosV * 0.3, ny: 0.9, nz: sinV * 0.3,
+        c: COL.lettuce
+      });
+    }
+    for (let k = 0; k < 3; k++) {
+      layers.push({
+        x: (waveR + 0.01) * cosV,
+        y: y + waveY - k * 0.022,
+        z: (waveR + 0.01) * sinV,
+        nx: cosV, ny: 0.1, nz: sinV,
+        c: COL.lettuce
+      });
+    }
+  }
+}
+
+function addCheese(y, size) {
+  const steps = 26;
+  for (let ix = -steps; ix <= steps; ix++) {
+    for (let iz = -steps; iz <= steps; iz++) {
+      if (Math.abs(ix) < steps - 3 && Math.abs(iz) < steps - 3) continue;
+
+      const u = ix / steps;
+      const w = iz / steps;
+      const ang = 0.38;
+      const rx = u * Math.cos(ang) - w * Math.sin(ang);
+      const rz = u * Math.sin(ang) + w * Math.cos(ang);
+
+      const x = rx * size;
+      const z = rz * size;
+      const dist = Math.hypot(x, z);
+
+      const overhang = Math.max(0, dist - 0.92);
+      const droop = Math.pow(overhang, 1.45) * 0.65;
+
+      layers.push({
+        x,
+        y: y - droop,
+        z,
+        nx: overhang > 0 ? (x / dist) * 0.8 : 0,
+        ny: overhang > 0 ? 0.5 : 1,
+        nz: overhang > 0 ? (z / dist) * 0.8 : 0,
+        c: COL.cheese
+      });
+    }
+  }
+}
+
+function addIngredientDisk(yTop, yBot, R, color, bulge, isPatty = false) {
+  for (let iv = 0; iv < NV; iv++) {
+    const v = (iv / NV) * Math.PI * 2;
+    const cosV = Math.cos(v);
+    const sinV = Math.sin(v);
+    const rough = isPatty ? 1 + 0.025 * Math.sin(v * 13) * Math.cos(v * 7) : 1;
+
+    for (let iu = 1; iu <= 6; iu++) {
+      const rad = (R * rough * iu) / 6;
+      layers.push({
+        x: rad * cosV, y: yTop, z: rad * sinV,
+        nx: 0, ny: 1, nz: 0, c: color
+      });
+    }
+
+    const vSteps = isPatty ? 11 : 6;
+    for (let iu = 0; iu <= vSteps; iu++) {
+      const t = iu / vSteps;
+      const rr = R * rough * (1 + bulge * Math.sin(t * Math.PI));
+      const py = yTop + (yBot - yTop) * t;
+
+      let c = color;
+      if (isPatty && Math.sin(v * 8 + t * 5) > 0.72) {
+        c = COL.grill;
+      }
+
+      layers.push({
+        x: rr * cosV, y: py, z: rr * sinV,
+        nx: cosV, ny: (0.5 - t) * 0.4, nz: sinV,
+        c
+      });
+    }
+  }
+}
+
+function addBottomBun(yTop, yBot, R) {
+  for (let iv = 0; iv < NV; iv++) {
+    const v = (iv / NV) * Math.PI * 2;
+    const cosV = Math.cos(v);
+    const sinV = Math.sin(v);
+
+    for (let iu = 1; iu <= 5; iu++) {
+      const rad = (R * iu) / 5;
+      layers.push({ x: rad * cosV, y: yTop, z: rad * sinV, nx: 0, ny: 1, nz: 0, c: COL.bunCrumb });
+    }
+
+    for (let iu = 0; iu <= 9; iu++) {
+      const t = iu / 9;
+      const curve = t > 0.65 ? Math.cos(((t - 0.65) / 0.35) * (Math.PI / 2.3)) : 1;
+      const rr = R * (0.85 + 0.15 * curve);
+      const py = yTop + (yBot - yTop) * t;
+      layers.push({
+        x: rr * cosV, y: py, z: rr * sinV,
+        nx: cosV, ny: t > 0.7 ? -0.5 : 0, nz: sinV,
+        c: t < 0.15 ? COL.bunCrumb : COL.bunBot
+      });
+    }
+  }
+}
+
+addTopBun(1.02, 0.54, 0.34);
+addLettuce(0.30, 1.08);
+addIngredientDisk(0.26, 0.18, 0.92, COL.tomato, 0.03, false);
+addCheese(0.185, 0.88);
+addIngredientDisk(0.15, -0.04, 0.98, COL.patty, 0.09, true);
+addCheese(-0.045, 0.86);
+addIngredientDisk(-0.08, -0.26, 0.98, COL.patty, 0.09, true);
+addLettuce(-0.29, 1.06);
+addBottomBun(-0.33, -0.54, 0.98);
+
+/* ---------- ROTACIÓN + PROYECCIÓN ---------- */
+let theta = 0;
+let time = 0;
+let running = false;
+const TILT = 0.34;
+const DIST = 4.9;
+const FOV = 3.5;
+
+const L = [0.45, 0.75, 0.65];
+const Lnorm = Math.hypot(...L);
+const Lx = L[0] / Lnorm;
+const Ly = L[1] / Lnorm;
+const Lz = L[2] / Lnorm;
+
+function drawRotatingSignature(bob) {
+  const signText = 'Atte: Renzo Ocupa';
+  const yBase = -0.92 + bob;
+  const radius = 0.78;
+
+  // Proyectamos cada carácter en una órbita/anillo 3D alrededor de la base
+  const chars3D = [];
+  for (let i = 0; i < signText.length; i++) {
+    const ch = signText[i];
+    const frac = (i - (signText.length - 1) / 2) / signText.length;
+    const angle = theta + frac * 1.65;
+
+    const x0 = Math.sin(angle) * radius;
+    const z0 = Math.cos(angle) * radius;
+    const y0 = yBase;
+
+    const y2 = y0 * Math.cos(TILT) + z0 * Math.sin(TILT);
+    const z2 = -y0 * Math.sin(TILT) + z0 * Math.cos(TILT);
+
+    const s = FOV / (DIST - z2);
+    const px = CX + x0 * s * CELL_W * 11.5;
+    const py = CY - y2 * s * CELL_H * 11.5;
+
+    // Profundidad normalizada para escala y brillo (más cerca = más grande y brillante)
+    const depthFactor = (z2 + radius) / (radius * 2); // 0 atrás -> 1 adelante
+    chars3D.push({ ch, px, py, z2, depthFactor, s });
+  }
+
+  // Ordenar de atrás hacia adelante para que los caracteres frontales queden encima
+  chars3D.sort((a, b) => a.z2 - b.z2);
+
+  ctx.save();
+  for (const item of chars3D) {
+    const scale = 0.75 + item.depthFactor * 0.55;
+    const fontPx = Math.round(13 * scale);
+    const alpha = 0.35 + item.depthFactor * 0.65;
+
+    ctx.font = `bold ${fontPx}px "Courier New", monospace`;
+    ctx.fillStyle = `rgba(97, 175, 239, ${alpha.toFixed(2)})`;
+    ctx.shadowBlur = item.depthFactor > 0.6 ? 8 : 0;
+    ctx.shadowColor = 'rgba(97, 175, 239, 0.8)';
+    ctx.fillText(item.ch, item.px, item.py);
+  }
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+  const bob = Math.sin(time * 2.2) * 0.035;
+
+  const zbuf = new Map();
+  const draws = [];
+
+  const cT = Math.cos(theta);
+  const sT = Math.sin(theta);
+  const cP = Math.cos(TILT);
+  const sP = Math.sin(TILT);
+
+  for (let i = 0; i < layers.length; i++) {
+    const p = layers[i];
+    const x1 = p.x * cT + p.z * sT;
+    const z1 = -p.x * sT + p.z * cT;
+    const y1 = p.y + bob;
+
+    const y2 = y1 * cP + z1 * sP;
+    const z2 = -y1 * sP + z1 * cP;
+
+    const nx1 = p.nx * cT + p.nz * sT;
+    const nz1 = -p.nx * sT + p.nz * cT;
+    const ny2 = p.ny * cP + nz1 * sP;
+    const nz2 = -p.ny * sP + nz1 * cP;
+
+    if (nz2 < -0.35) continue;
+
+    const diff = Math.max(0, nx1 * Lx + ny2 * Ly + nz2 * Lz);
+    const lum = 0.30 + 0.75 * diff;
+
+    const s = FOV / (DIST - z2);
+    const px = CX + x1 * s * CELL_W * 11.5;
+    const py = CY - y2 * s * CELL_H * 11.5;
+    if (px < 0 || px > W || py < 0 || py > H) continue;
+
+    const gx = Math.round(px / CELL_W);
+    const gy = Math.round(py / CELL_H);
+    const key = gx + ',' + gy;
+
+    if (zbuf.has(key) && zbuf.get(key) >= z2) continue;
+    zbuf.set(key, z2);
+
+    draws.push({ px: gx * CELL_W, py: gy * CELL_H, lum, c: p.c, i });
+  }
+
+  for (const d of draws) {
+    const flick = ((d.i * 374761393 + Math.floor(time * 3) * 7919) >>> 0) ^ ((d.i * 374761393 + Math.floor(time * 3) * 7919) >>> 13);
+    const ch = CODE[flick % CODE.length];
+    const r = Math.min(255, (d.c[0] * d.lum * 1.12) | 0);
+    const g = Math.min(255, (d.c[1] * d.lum * 1.12) | 0);
+    const b = Math.min(255, (d.c[2] * d.lum * 1.12) | 0);
+
+    ctx.shadowBlur = d.lum > 0.8 ? 5 : 0;
+    ctx.shadowColor = `rgb(${r},${g},${b})`;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillText(ch, d.px, d.py);
+  }
+  ctx.shadowBlur = 0;
+
+  drawRotatingSignature(bob);
+}
+
+function loop() {
+  if (!running) return;
+  time += 0.016;
+  theta += 0.022;
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   MÚSICA: YouTube IFrame API (Minion - Los Chones "Te juro")
+   ========================================================= */
+let ytPlayer = null;
+function onYouTubeIframeAPIReady() {
+  ytPlayer = new YT.Player('ytPlayer', {
+    videoId: 'wAv_2WO2rHE',
+    playerVars: { autoplay: 0, controls: 0, loop: 1, playlist: 'wAv_2WO2rHE' },
+    events: { onReady: () => {} },
+  });
+}
+window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+/* =========================================================
+   UI
+   ========================================================= */
+const playBtn = document.getElementById('playBtn');
+const muteBtn = document.getElementById('muteBtn');
+let muted = false;
+
+playBtn.addEventListener('click', () => {
+  playBtn.classList.add('hidden');
+  running = true;
+  loop();
+  if (ytPlayer && ytPlayer.playVideo) {
+    ytPlayer.playVideo();
+    ytPlayer.setVolume(70);
+    muteBtn.style.display = 'block';
+  }
+});
+
+muteBtn.addEventListener('click', () => {
+  if (!ytPlayer) return;
+  muted = !muted;
+  if (muted) {
+    ytPlayer.mute();
+    muteBtn.textContent = '🔇 SIN SONIDO';
+  } else {
+    ytPlayer.unMute();
+    muteBtn.textContent = '🔊 MÚSICA';
+  }
+});
+
+/* Overlay de código rotativo */
+const codeLines = [
+  '<span class="keyword">def</span> <span class="function">rotate</span>(<span class="variable">burger</span>, <span class="variable">theta</span>):',
+  '    <span class="variable">x1</span> = <span class="variable">p</span>.<span class="variable">x</span>*<span class="function">cos</span>(<span class="variable">t</span>) + <span class="variable">p</span>.<span class="variable">z</span>*<span class="function">sin</span>(<span class="variable">t</span>)',
+  '    <span class="variable">lum</span> = <span class="number">0.30</span> + <span class="number">0.75</span>*<span class="function">dot</span>(<span class="variable">n</span>, <span class="variable">light</span>)',
+  '    <span class="variable">s</span> = <span class="variable">FOV</span>/(<span class="variable">DIST</span> - <span class="variable">z</span>)  <span class="comment"># perspectiva</span>',
+  '    <span class="variable">ch</span> = <span class="variable">CODE</span>[<span class="function">hash</span>(<span class="variable">i</span>) % <span class="function">len</span>(<span class="variable">CODE</span>)]',
+  '    <span class="variable">ctx</span>.<span class="function">fillText</span>(<span class="variable">ch</span>, <span class="variable">px</span>, <span class="variable">py</span>)  <span class="comment"># 🍔</span>',
+];
+function updateCode() {
+  const start = Math.floor(Date.now() / 500) % codeLines.length;
+  let html = '';
+  for (let i = 0; i < 4; i++) {
+    const li = (start + i) % codeLines.length;
+    html += `<div class="code-line${i === 1 ? ' highlight' : ''}"><span style="color:#5c6370">${260 + li}</span>  ${codeLines[li]}</div>`;
+  }
+  document.getElementById('codeOverlay').innerHTML = html;
+}
+setInterval(updateCode, 500);
+updateCode();
+render();
+</script>
+</body>
+</html>
